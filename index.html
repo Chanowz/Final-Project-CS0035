@@ -1,0 +1,723 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Mini Compiler — CS0035</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Space+Mono:ital,wght@0,400;0,700;1,400&family=Outfit:wght@300;400;500;600;700;800;900&display=swap" rel="stylesheet" />
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --bg:        #0A0E1A;
+      --bg2:       #0F1525;
+      --bg3:       #151C30;
+      --border:    rgba(255,255,255,0.07);
+      --border2:   rgba(255,255,255,0.12);
+      --accent:    #7C3AED;
+      --accent2:   #A855F7;
+      --teal:      #06B6D4;
+      --green:     #10B981;
+      --red:       #F43F5E;
+      --amber:     #F59E0B;
+      --text:      #F1F5F9;
+      --text2:     #94A3B8;
+      --text3:     #475569;
+      --mono:      'Space Mono', monospace;
+      --sans:      'Outfit', sans-serif;
+      --radius:    12px;
+    }
+
+    html, body {
+      height: 100%;
+      background: var(--bg);
+      color: var(--text);
+      font-family: var(--sans);
+      font-size: 14px;
+      line-height: 1.6;
+      overflow-x: hidden;
+    }
+
+    .bg-grid {
+      position: fixed; inset: 0; z-index: 0;
+      background-image:
+        linear-gradient(rgba(124,58,237,0.03) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(124,58,237,0.03) 1px, transparent 1px);
+      background-size: 40px 40px;
+      pointer-events: none;
+    }
+
+    .bg-glow {
+      position: fixed; z-index: 0; pointer-events: none;
+      border-radius: 50%;
+    }
+    .bg-glow-1 {
+      top: -200px; left: -200px;
+      width: 600px; height: 600px;
+      background: radial-gradient(circle, rgba(124,58,237,0.12) 0%, transparent 70%);
+    }
+    .bg-glow-2 {
+      bottom: -150px; right: -150px;
+      width: 500px; height: 500px;
+      background: radial-gradient(circle, rgba(6,182,212,0.08) 0%, transparent 70%);
+    }
+
+    .wrapper {
+      position: relative; z-index: 1;
+      max-width: 1400px;
+      margin: 0 auto;
+      padding: 0 28px 80px;
+    }
+
+    /* HEADER */
+    header {
+      padding: 32px 0 28px;
+      margin-bottom: 32px;
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 20px;
+      flex-wrap: wrap;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .header-left { display: flex; flex-direction: column; gap: 6px; }
+
+    .course-badge {
+      display: inline-flex; align-items: center; gap: 6px;
+      padding: 4px 10px; border-radius: 6px;
+      background: rgba(124,58,237,0.15);
+      border: 1px solid rgba(124,58,237,0.3);
+      font-size: 10px; font-weight: 700;
+      color: var(--accent2); letter-spacing: 1.5px;
+      text-transform: uppercase; width: fit-content; margin-bottom: 4px;
+    }
+
+    .course-badge::before {
+      content: ''; width: 6px; height: 6px;
+      border-radius: 50%; background: var(--accent2);
+      animation: pulse 2s infinite;
+    }
+
+    @keyframes pulse {
+      0%,100%{opacity:1;transform:scale(1);}
+      50%{opacity:0.5;transform:scale(0.8);}
+    }
+
+    header h1 {
+      font-family: var(--sans); font-size: 38px; font-weight: 900;
+      letter-spacing: -1.5px; line-height: 1;
+      background: linear-gradient(135deg, #fff 0%, var(--accent2) 60%, var(--teal) 100%);
+      -webkit-background-clip: text; background-clip: text;
+      -webkit-text-fill-color: transparent;
+    }
+
+    .header-sub { font-size: 13px; color: var(--text3); font-weight: 400; }
+
+    .authors { display: flex; flex-direction: column; align-items: flex-end; gap: 8px; }
+
+    .authors-label {
+      font-size: 10px; font-weight: 600; color: var(--text3);
+      letter-spacing: 1px; text-transform: uppercase;
+    }
+
+    .author-cards { display: flex; gap: 10px; flex-wrap: wrap; justify-content: flex-end; }
+
+    .author-card {
+      padding: 8px 16px; border-radius: 8px;
+      background: var(--bg3); border: 1px solid var(--border2);
+      font-size: 13px; font-weight: 600; color: var(--text);
+      display: flex; align-items: center; gap: 8px;
+    }
+
+    .avatar {
+      width: 26px; height: 26px; border-radius: 50%;
+      display: flex; align-items: center; justify-content: center;
+      font-size: 10px; font-weight: 800; flex-shrink: 0; color: white;
+    }
+    .av1 { background: linear-gradient(135deg, var(--accent), var(--accent2)); }
+    .av2 { background: linear-gradient(135deg, var(--teal), #0EA5E9); }
+
+    /* PIPELINE */
+    .pipeline-wrap {
+      margin-bottom: 28px; background: var(--bg2);
+      border: 1px solid var(--border); border-radius: var(--radius);
+      padding: 16px 24px; overflow-x: auto;
+    }
+
+    .pipeline-inner { display: flex; align-items: center; min-width: fit-content; }
+
+    .p-step {
+      display: flex; align-items: center; gap: 8px;
+      font-family: var(--mono); font-size: 11px; color: var(--text3);
+      white-space: nowrap; padding: 6px 12px; border-radius: 6px;
+      transition: all 0.3s;
+    }
+
+    .p-step.active { color: var(--green); background: rgba(16,185,129,0.08); }
+
+    .p-num {
+      width: 18px; height: 18px; border-radius: 50%;
+      background: var(--bg3); border: 1px solid var(--border2);
+      font-size: 9px; font-weight: 700;
+      display: flex; align-items: center; justify-content: center;
+      flex-shrink: 0; transition: all 0.3s;
+    }
+
+    .p-step.active .p-num {
+      background: var(--green); border-color: var(--green);
+      color: white; box-shadow: 0 0 12px rgba(16,185,129,0.4);
+    }
+
+    .p-arrow { color: var(--text3); font-size: 12px; padding: 0 8px; flex-shrink: 0; }
+
+    /* EXAMPLES */
+    .examples-bar {
+      display: flex; align-items: center; gap: 8px;
+      flex-wrap: wrap; margin-bottom: 24px;
+    }
+
+    .examples-label {
+      font-size: 11px; font-weight: 600; color: var(--text3);
+      letter-spacing: 0.5px; text-transform: uppercase; margin-right: 4px;
+    }
+
+    .ex-btn {
+      padding: 5px 14px; border-radius: 20px; font-size: 12px;
+      font-family: var(--sans); font-weight: 600; cursor: pointer;
+      border: 1px solid var(--border2); background: var(--bg2);
+      color: var(--text2); transition: all 0.2s;
+    }
+
+    .ex-btn:hover {
+      border-color: var(--accent2); color: var(--accent2);
+      background: rgba(168,85,247,0.08);
+    }
+
+    /* MAIN GRID */
+    .main-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; }
+    @media(max-width:960px){ .main-grid { grid-template-columns: 1fr; } }
+
+    /* PANEL */
+    .panel {
+      background: var(--bg2); border: 1px solid var(--border);
+      border-radius: var(--radius); overflow: hidden;
+      display: flex; flex-direction: column; transition: border-color 0.3s;
+    }
+
+    .panel:focus-within { border-color: rgba(124,58,237,0.4); }
+    .panel.success-glow { border-color: rgba(16,185,129,0.35); }
+
+    .panel-head {
+      display: flex; align-items: center; justify-content: space-between;
+      padding: 11px 16px; border-bottom: 1px solid var(--border);
+      background: var(--bg3); gap: 10px;
+    }
+
+    .panel-title {
+      display: flex; align-items: center; gap: 8px;
+      font-size: 11px; font-weight: 700; letter-spacing: 1px;
+      text-transform: uppercase; color: var(--text2);
+    }
+
+    .ph-dot { width: 7px; height: 7px; border-radius: 50%; flex-shrink: 0; }
+
+    .ph-act {
+      font-size: 10px; color: var(--text3); cursor: pointer;
+      padding: 3px 10px; border-radius: 5px; border: 1px solid var(--border);
+      background: transparent; font-family: var(--sans); font-weight: 600;
+      transition: all 0.2s;
+    }
+
+    .ph-act:hover { border-color: var(--accent2); color: var(--accent2); }
+
+    .count-badge { font-size: 10px; font-weight: 700; font-family: var(--mono); color: var(--text3); }
+
+    /* EDITOR */
+    .editor-wrap { display: flex; flex: 1; min-height: 340px; }
+
+    .line-numbers {
+      padding: 16px 10px 16px 16px; background: rgba(0,0,0,0.2);
+      border-right: 1px solid var(--border); color: var(--text3);
+      font-family: var(--mono); font-size: 13px; line-height: 21.45px;
+      text-align: right; user-select: none; min-width: 48px;
+      overflow: hidden; white-space: pre; word-break: normal;
+    }
+
+    #code-editor {
+      flex: 1; background: transparent; border: none; outline: none;
+      color: var(--text); font-family: var(--mono); font-size: 13px;
+      line-height: 21.45px; padding: 16px; resize: none; tab-size: 2;
+      caret-color: var(--accent2); overflow-y: auto;
+    }
+
+    #code-editor::placeholder { color: var(--text3); }
+
+    /* INPUTS */
+    .inputs-section {
+      padding: 14px 16px; border-top: 1px solid var(--border); background: var(--bg3);
+    }
+
+    .inputs-row { display: flex; align-items: center; gap: 10px; margin-bottom: 6px; }
+
+    .inputs-label {
+      font-size: 10px; font-weight: 700; color: var(--text2);
+      letter-spacing: 0.8px; text-transform: uppercase; flex-shrink: 0;
+    }
+
+    #inputs-field {
+      flex: 1; background: var(--bg); border: 1px solid var(--border2);
+      border-radius: 7px; color: var(--text); font-family: var(--mono);
+      font-size: 12px; padding: 7px 12px; outline: none; transition: border-color 0.2s;
+    }
+
+    #inputs-field:focus {
+      border-color: var(--teal); box-shadow: 0 0 0 2px rgba(6,182,212,0.1);
+    }
+
+    #inputs-field::placeholder { color: var(--text3); }
+    .inputs-hint { font-size: 11px; color: var(--text3); }
+
+    /* RUN BAR */
+    .run-bar {
+      display: flex; align-items: center; justify-content: space-between;
+      padding: 12px 16px; border-top: 1px solid var(--border); gap: 12px;
+    }
+
+    .run-btn {
+      display: flex; align-items: center; gap: 10px;
+      padding: 10px 24px; border-radius: 8px; border: none; cursor: pointer;
+      font-family: var(--sans); font-size: 13px; font-weight: 700;
+      background: linear-gradient(135deg, var(--accent), var(--accent2));
+      color: white; transition: all 0.2s;
+      box-shadow: 0 4px 20px rgba(124,58,237,0.3);
+    }
+
+    .run-btn:hover { transform: translateY(-1px); box-shadow: 0 6px 24px rgba(124,58,237,0.45); }
+    .run-btn:active { transform: translateY(0); }
+
+    .run-btn.loading {
+      background: linear-gradient(135deg, #2a2a3a, #333344);
+      cursor: not-allowed; box-shadow: none; transform: none;
+    }
+
+    .run-hint { font-size: 10px; color: var(--text3); font-family: var(--mono); }
+
+    .status-tag {
+      padding: 4px 12px; border-radius: 6px; font-size: 10px;
+      font-weight: 700; letter-spacing: 1px; text-transform: uppercase;
+      font-family: var(--mono);
+    }
+
+    .s-idle    { background: rgba(255,255,255,0.04); color:var(--text3);  border:1px solid var(--border); }
+    .s-running { background: rgba(6,182,212,0.1);    color:var(--teal);   border:1px solid rgba(6,182,212,0.3); }
+    .s-ok      { background: rgba(16,185,129,0.1);   color:var(--green);  border:1px solid rgba(16,185,129,0.3); }
+    .s-error   { background: rgba(244,63,94,0.1);    color:var(--red);    border:1px solid rgba(244,63,94,0.3); }
+
+    /* OUTPUT BLOCKS */
+    .out-block {
+      display: flex; flex-direction: column;
+      border-bottom: 1px solid var(--border);
+    }
+    .out-block:last-child { border-bottom: none; }
+
+    .out-content {
+      padding: 14px 16px; font-size: 12.5px; line-height: 1.7;
+      overflow-y: auto; max-height: 200px; min-height: 72px;
+      font-family: var(--mono);
+    }
+
+    .empty-hint { color: var(--text3); font-style: italic; font-size: 11px; font-family: var(--sans); }
+
+    /* TOKENS */
+    .token-list { display: flex; flex-wrap: wrap; gap: 5px; }
+
+    .tc {
+      padding: 3px 8px; border-radius: 5px; font-size: 10.5px;
+      font-weight: 700; white-space: nowrap; font-family: var(--mono);
+    }
+    .tc-KEYWORD    { color:#C084FC; background:rgba(192,132,252,0.1); border:1px solid rgba(192,132,252,0.2); }
+    .tc-IDENTIFIER { color:#38BDF8; background:rgba(56,189,248,0.1);  border:1px solid rgba(56,189,248,0.2); }
+    .tc-NUMBER     { color:#FB923C; background:rgba(251,146,60,0.1);  border:1px solid rgba(251,146,60,0.2); }
+    .tc-SYMBOL     { color:#34D399; background:rgba(52,211,153,0.1);  border:1px solid rgba(52,211,153,0.2); }
+
+    /* PROGRAM OUTPUT */
+    .out-line { display: flex; align-items: center; gap: 10px; padding: 3px 0; }
+    .out-arrow { color: var(--teal); font-size: 10px; flex-shrink: 0; }
+    .out-val { font-size: 15px; font-weight: 700; color: var(--text); font-family: var(--mono); }
+
+    /* ERRORS */
+    .err-item {
+      display: flex; gap: 10px; padding: 10px 14px; border-radius: 8px;
+      background: rgba(244,63,94,0.06); border: 1px solid rgba(244,63,94,0.15);
+      font-size: 12px; color: #FB7185; line-height: 1.5; margin-bottom: 6px;
+      font-family: var(--mono);
+    }
+    .err-item::before { content:'✕'; flex-shrink:0; margin-top:1px; color:var(--red); }
+
+    /* SYMBOL TABLE */
+    .sym-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(130px,1fr));
+      gap: 10px;
+    }
+
+    .sym-card {
+      background: var(--bg3); border: 1px solid var(--border2);
+      border-radius: 8px; padding: 10px 14px; transition: border-color 0.2s;
+    }
+    .sym-card:hover { border-color: rgba(124,58,237,0.4); }
+
+    .sym-name {
+      font-size: 10px; color: var(--teal); font-weight: 700;
+      letter-spacing: 0.5px; margin-bottom: 4px; text-transform: uppercase;
+      font-family: var(--mono);
+    }
+
+    .sym-val { font-size: 22px; font-weight: 800; color: var(--text); font-family: var(--sans); line-height: 1; }
+    .sym-val.uninit { font-size:11px; color:var(--text3); font-style:italic; font-weight:400; }
+
+    .bottom-row { margin-top: 20px; }
+
+    ::-webkit-scrollbar { width:5px; height:5px; }
+    ::-webkit-scrollbar-track { background: transparent; }
+    ::-webkit-scrollbar-thumb { background: rgba(255,255,255,0.1); border-radius:4px; }
+    ::-webkit-scrollbar-thumb:hover { background: rgba(255,255,255,0.2); }
+
+    @keyframes spin { to { transform: rotate(360deg); } }
+    .spinner {
+      display: inline-block; width:13px; height:13px;
+      border: 2px solid rgba(255,255,255,0.2); border-top-color:#fff;
+      border-radius:50%; animation: spin 0.6s linear infinite;
+    }
+
+    @keyframes fadeUp { from{opacity:0;transform:translateY(8px);}to{opacity:1;transform:translateY(0);} }
+    .fade-in { animation: fadeUp 0.3s ease forwards; }
+  </style>
+</head>
+<body>
+  <div class="bg-grid"></div>
+  <div class="bg-glow bg-glow-1"></div>
+  <div class="bg-glow bg-glow-2"></div>
+
+  <div class="wrapper">
+
+    <header>
+      <div class="header-left">
+        <div class="course-badge">CS0035 &nbsp;·&nbsp; Compiler Design</div>
+        <h1>Mini Compiler</h1>
+        <div class="header-sub">Lexer → Parser → Semantic Analysis → Interpreter</div>
+      </div>
+      <div class="authors">
+        <div class="authors-label">Group Members</div>
+        <div class="author-cards">
+          <div class="author-card">
+            <div class="avatar av1">CY</div>
+            Christian Ylanan
+          </div>
+          <div class="author-card">
+            <div class="avatar av2">DV</div>
+            Drew Velarde
+          </div>
+        </div>
+      </div>
+    </header>
+
+    <div class="pipeline-wrap">
+      <div class="pipeline-inner">
+        <div class="p-step active"><span class="p-num">1</span> Source Code</div>
+        <span class="p-arrow">──▶</span>
+        <div class="p-step active" id="step-lex"><span class="p-num">2</span> Lexical Analysis</div>
+        <span class="p-arrow">──▶</span>
+        <div class="p-step" id="step-parse"><span class="p-num">3</span> Syntax Parsing</div>
+        <span class="p-arrow">──▶</span>
+        <div class="p-step" id="step-sem"><span class="p-num">4</span> Semantic Check</div>
+        <span class="p-arrow">──▶</span>
+        <div class="p-step" id="step-exec"><span class="p-num">5</span> Execution</div>
+        <span class="p-arrow">──▶</span>
+        <div class="p-step" id="step-out"><span class="p-num">6</span> Output</div>
+      </div>
+    </div>
+
+    <div class="examples-bar">
+      <span class="examples-label">Examples:</span>
+      <button class="ex-btn" onclick="loadExample('basic')">Basic I/O</button>
+      <button class="ex-btn" onclick="loadExample('arithmetic')">Arithmetic</button>
+      <button class="ex-btn" onclick="loadExample('fibonacci')">Fibonacci</button>
+      <button class="ex-btn" onclick="loadExample('ifelse')">If / Else</button>
+      <button class="ex-btn" onclick="loadExample('gcd')">GCD</button>
+      <button class="ex-btn" onclick="loadExample('err_syntax')">Syntax Error</button>
+      <button class="ex-btn" onclick="loadExample('err_undeclared')">Undeclared Var</button>
+    </div>
+
+    <div class="main-grid">
+
+      <!-- EDITOR PANEL -->
+      <div class="panel" id="editor-panel">
+        <div class="panel-head">
+          <div class="panel-title">
+            <span class="ph-dot" style="background:var(--accent2);"></span>
+            Source Code
+          </div>
+          <button class="ph-act" onclick="clearEditor()">clear</button>
+        </div>
+        <div class="editor-wrap">
+          <div class="line-numbers" id="line-numbers">1</div>
+          <textarea id="code-editor" spellcheck="false" placeholder="/* write your program here */
+var x;
+input x;
+output x + 1;"></textarea>
+        </div>
+        <div class="inputs-section">
+          <div class="inputs-row">
+            <span class="inputs-label">Inputs</span>
+            <input id="inputs-field" type="text" placeholder="e.g.  5   12   3" />
+          </div>
+          <div class="inputs-hint">Space-separated integers — one per <code style="color:var(--teal);font-family:var(--mono);">input</code> statement</div>
+        </div>
+        <div class="run-bar">
+          <div style="display:flex;align-items:center;gap:12px;">
+            <button class="run-btn" id="run-btn" onclick="runProgram()">
+              <span id="btn-icon">▶</span>
+              <span id="btn-text">Run Program</span>
+            </button>
+            <span class="run-hint">Ctrl+Enter</span>
+          </div>
+          <span class="status-tag s-idle" id="status-tag">IDLE</span>
+        </div>
+      </div>
+
+      <!-- OUTPUT PANEL -->
+      <div class="panel">
+        <div class="out-block">
+          <div class="panel-head">
+            <div class="panel-title">
+              <span class="ph-dot" style="background:#C084FC;"></span>
+              Token Stream
+            </div>
+            <span class="count-badge" id="token-count"></span>
+          </div>
+          <div class="out-content" id="tokens-out">
+            <span class="empty-hint">Tokens will appear here after running.</span>
+          </div>
+        </div>
+
+        <div class="out-block">
+          <div class="panel-head">
+            <div class="panel-title">
+              <span class="ph-dot" style="background:var(--teal);"></span>
+              Program Output
+            </div>
+          </div>
+          <div class="out-content" id="program-out">
+            <span class="empty-hint">Results from output statements appear here.</span>
+          </div>
+        </div>
+
+        <div class="out-block">
+          <div class="panel-head">
+            <div class="panel-title">
+              <span class="ph-dot" style="background:var(--red);"></span>
+              Errors
+            </div>
+            <span class="count-badge" id="error-count"></span>
+          </div>
+          <div class="out-content" id="errors-out">
+            <span class="empty-hint">No errors.</span>
+          </div>
+        </div>
+      </div>
+
+    </div>
+
+    <!-- SYMBOL TABLE -->
+    <div class="bottom-row">
+      <div class="panel">
+        <div class="panel-head">
+          <div class="panel-title">
+            <span class="ph-dot" style="background:var(--amber);"></span>
+            Symbol Table
+          </div>
+          <span class="count-badge" id="sym-count"></span>
+        </div>
+        <div class="out-content" id="sym-out" style="max-height:150px;">
+          <span class="empty-hint">Variable values after execution appear here.</span>
+        </div>
+      </div>
+    </div>
+
+  </div>
+
+  <script>
+    const editor   = document.getElementById('code-editor');
+    const lineNums = document.getElementById('line-numbers');
+
+    function updateLineNumbers() {
+      const n = editor.value.split('\n').length;
+      // Each number on its own line, separated by \n so they stack vertically
+      lineNums.textContent = Array.from({length: n}, (_, i) => i + 1).join('\n');
+      lineNums.scrollTop = editor.scrollTop;
+    }
+
+    editor.addEventListener('input', updateLineNumbers);
+    editor.addEventListener('scroll', () => { lineNums.scrollTop = editor.scrollTop; });
+    editor.addEventListener('keydown', e => {
+      if (e.key === 'Tab') {
+        e.preventDefault();
+        const s = editor.selectionStart, end = editor.selectionEnd;
+        editor.value = editor.value.substring(0,s) + '  ' + editor.value.substring(end);
+        editor.selectionStart = editor.selectionEnd = s + 2;
+        updateLineNumbers();
+      }
+      if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') { e.preventDefault(); runProgram(); }
+    });
+
+    const EXAMPLES = {
+      basic:        { code:`var x;\nvar y;\n\ninput x;\ninput y;\n\noutput x;\noutput y;`, inputs:'7 13' },
+      arithmetic:   { code:`var x;\nvar y;\nvar result;\n\ninput x;\ninput y;\n\nresult = (x + y) * 2;\n\noutput result;`, inputs:'5 3' },
+      fibonacci:    { code:`var n;\nvar a;\nvar b;\nvar tmp;\nvar count;\n\ninput n;\n\na = 0;\nb = 1;\ncount = 0;\n\nwhile (count < n) {\n    output a;\n    tmp = a + b;\n    a = b;\n    b = tmp;\n    count = count + 1;\n}`, inputs:'8' },
+      ifelse:       { code:`var score;\nvar grade;\n\ninput score;\n\ngrade = 0;\n\nif (score >= 90) {\n    grade = 4;\n} else {\n    if (score >= 75) {\n        grade = 3;\n    } else {\n        if (score >= 60) {\n            grade = 2;\n        } else {\n            grade = 1;\n        }\n    }\n}\n\noutput grade;`, inputs:'85' },
+      gcd:          { code:`/* GCD via Euclidean algorithm */\nvar a;\nvar b;\nvar tmp;\n\ninput a;\ninput b;\n\nwhile (b != 0) {\n    tmp = b;\n    b = a - (a / b) * b;\n    a = tmp;\n}\n\noutput a;`, inputs:'48 18' },
+      err_syntax:   { code:`var x;\nx = 10\noutput x;`, inputs:'' },
+      err_undeclared:{ code:`var x;\nx = 5;\noutput y;`, inputs:'' }
+    };
+
+    function loadExample(key) {
+      const ex = EXAMPLES[key];
+      editor.value = ex.code;
+      document.getElementById('inputs-field').value = ex.inputs;
+      updateLineNumbers(); resetOutputs();
+    }
+
+    function clearEditor() {
+      editor.value = '';
+      document.getElementById('inputs-field').value = '';
+      updateLineNumbers(); resetOutputs();
+    }
+
+    const STEPS = ['step-lex','step-parse','step-sem','step-exec','step-out'];
+    function highlightPipeline(upTo) {
+      STEPS.forEach((id,i) => document.getElementById(id).classList.toggle('active', i <= upTo));
+    }
+
+    function resetOutputs() {
+      setEl('tokens-out',  '<span class="empty-hint">Tokens will appear here after running.</span>');
+      setEl('program-out', '<span class="empty-hint">Results from output statements appear here.</span>');
+      setEl('errors-out',  '<span class="empty-hint">No errors.</span>');
+      setEl('sym-out',     '<span class="empty-hint">Variable values after execution appear here.</span>');
+      document.getElementById('token-count').textContent = '';
+      document.getElementById('error-count').textContent = '';
+      document.getElementById('sym-count').textContent   = '';
+      document.getElementById('editor-panel').classList.remove('success-glow');
+      highlightPipeline(-1);
+    }
+
+    function setEl(id, html) { document.getElementById(id).innerHTML = html; }
+
+    async function runProgram() {
+      const code = editor.value.trim();
+      if (!code) return;
+
+      const btn       = document.getElementById('run-btn');
+      const btnIcon   = document.getElementById('btn-icon');
+      const btnText   = document.getElementById('btn-text');
+      const statusTag = document.getElementById('status-tag');
+
+      btn.classList.add('loading');
+      btnIcon.innerHTML = '<span class="spinner"></span>';
+      btnText.textContent = 'Running...';
+      statusTag.className = 'status-tag s-running';
+      statusTag.textContent = 'RUNNING';
+      resetOutputs();
+
+      const inputsRaw = document.getElementById('inputs-field').value.trim();
+      const inputValues = inputsRaw
+        ? inputsRaw.split(/\s+/).map(v => parseInt(v,10)).filter(v => !isNaN(v))
+        : [];
+
+      try {
+        const res  = await fetch('/run', {
+          method: 'POST',
+          headers: {'Content-Type':'application/json'},
+          body: JSON.stringify({code, inputs: inputValues})
+        });
+        const data = await res.json();
+        renderResults(data);
+      } catch(err) {
+        setEl('errors-out', `<div class="err-item">Network error: ${err.message}</div>`);
+        statusTag.className = 'status-tag s-error';
+        statusTag.textContent = 'ERROR';
+      } finally {
+        btn.classList.remove('loading');
+        btnIcon.textContent = '▶';
+        btnText.textContent = 'Run Program';
+      }
+    }
+
+    function renderResults(data) {
+      const statusTag = document.getElementById('status-tag');
+      const hasErrors = data.errors && data.errors.length > 0;
+
+      if (data.tokens && data.tokens.length) {
+        highlightPipeline(0);
+        const html = '<div class="token-list fade-in">' +
+          data.tokens.map(t => {
+            const m = t.match(/^\((\w+),\s*(.+)\)$/);
+            if (!m) return `<span class="tc">${esc(t)}</span>`;
+            return `<span class="tc tc-${m[1]}">${m[1]}<span style="opacity:.4;margin:0 3px">·</span>${esc(m[2])}</span>`;
+          }).join('') + '</div>';
+        setEl('tokens-out', html);
+        document.getElementById('token-count').textContent = `${data.tokens.length} tokens`;
+      }
+
+      if (data.output && data.output.length) {
+        highlightPipeline(4);
+        const html = '<div class="fade-in">' +
+          data.output.map(line =>
+            `<div class="out-line"><span class="out-arrow">▶</span><span class="out-val">${esc(line)}</span></div>`
+          ).join('') + '</div>';
+        setEl('program-out', html);
+      } else if (!hasErrors && data.tokens && data.tokens.length) {
+        setEl('program-out', '<span class="empty-hint">Program ran — no output statements.</span>');
+      }
+
+      if (hasErrors) {
+        const html = '<div class="fade-in">' +
+          data.errors.map(e => `<div class="err-item">${esc(e)}</div>`).join('') + '</div>';
+        setEl('errors-out', html);
+        document.getElementById('error-count').textContent = `${data.errors.length} error(s)`;
+        statusTag.className = 'status-tag s-error';
+        statusTag.textContent = 'ERRORS';
+      } else {
+        setEl('errors-out', '<span class="empty-hint" style="color:var(--green);font-family:var(--mono);font-size:12px;">✓ No errors detected.</span>');
+        statusTag.className = 'status-tag s-ok';
+        statusTag.textContent = 'SUCCESS';
+        document.getElementById('editor-panel').classList.add('success-glow');
+        if (data.tokens) highlightPipeline(5);
+      }
+
+      if (data.symbol_table && Object.keys(data.symbol_table).length) {
+        const entries = Object.entries(data.symbol_table);
+        const html = '<div class="sym-grid fade-in">' +
+          entries.map(([k,v]) => {
+            const uninit = v === 'uninitialized';
+            return `<div class="sym-card">
+              <div class="sym-name">${esc(k)}</div>
+              <div class="sym-val ${uninit?'uninit':''}">${esc(String(v))}</div>
+            </div>`;
+          }).join('') + '</div>';
+        setEl('sym-out', html);
+        document.getElementById('sym-count').textContent = `${entries.length} variable(s)`;
+      }
+    }
+
+    function esc(s) {
+      return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+    }
+
+    updateLineNumbers();
+  </script>
+</body>
+</html>

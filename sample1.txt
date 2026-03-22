@@ -1,0 +1,13 @@
+/* ============================================================
+   sample1.txt — Basic arithmetic and I/O
+   ============================================================ */
+var a;
+var b;
+var result;
+
+input a;
+input b;
+
+result = a * b + (a - b);
+
+output result;

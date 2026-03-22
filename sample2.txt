@@ -1,0 +1,22 @@
+/* ============================================================
+   sample2.txt — Fibonacci numbers up to N
+   ============================================================ */
+var n;
+var a;
+var b;
+var tmp;
+var count;
+
+input n;          /* how many Fibonacci numbers to print */
+
+a = 0;
+b = 1;
+count = 0;
+
+while (count < n) {
+    output a;
+    tmp = a + b;
+    a = b;
+    b = tmp;
+    count = count + 1;
+}
